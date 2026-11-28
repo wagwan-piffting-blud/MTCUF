@@ -1,0 +1,13 @@
+# generated data, cue audio and run outputs (rebuild: python -m mtcuf.prepare, tools\cut_cues.py)
+data*/
+
+# build products
+obj/
+*.dll
+*.lib
+*.exp
+*.pdb
+*.obj
+*.so
+__pycache__/
+*.log

@@ -1,0 +1,62 @@
+{
+ "cues": "cues/tom_including",
+ "word": "including",
+ "pronunciation": [
+  "ix",
+  "ng",
+  "k",
+  "l",
+  "uw",
+  "dx",
+  "ih",
+  "ng"
+ ],
+ "anchor": [
+  146609,
+  146612
+ ],
+ "anchor_start": 4,
+ "anchor_hit_rate": 1.0,
+ "labels": [
+  [
+   "uw"
+  ],
+  [
+   "uw"
+  ],
+  [
+   "d",
+   "dx",
+   "t"
+  ],
+  [
+   "d",
+   "dx",
+   "t"
+  ],
+  [
+   "ih"
+  ],
+  [
+   "ih"
+  ],
+  [
+   "ng"
+  ],
+  [
+   "ng"
+  ]
+ ],
+ "ref": {
+  "ATT": [
+   62691,
+   62692,
+   115334,
+   52251,
+   118029,
+   46358,
+   158603,
+   101008
+  ]
+ }
+}

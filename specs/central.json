@@ -1,0 +1,47 @@
+{
+ "cues": "cues/tom_central",
+ "word": "central",
+ "pronunciation": [
+  "s",
+  "eh",
+  "n",
+  "t",
+  "r",
+  "el"
+ ],
+ "anchor": [
+  164748,
+  164750
+ ],
+ "anchor_start": 1,
+ "anchor_hit_rate": 0.99,
+ "labels": [
+  [
+   "n"
+  ],
+  [
+   "n"
+  ],
+  [
+   "dx",
+   "t"
+  ],
+  [
+   "dx",
+   "t"
+  ],
+  [
+   "r"
+  ],
+  [
+   "r"
+  ],
+  [
+   "el"
+  ],
+  [
+   "el"
+  ]
+ ],
+ "ref": {}
+}

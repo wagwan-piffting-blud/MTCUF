@@ -1,0 +1,9 @@
+{
+ "cues": "cues/tom_nws",
+ "anchor": [156548, 156553],
+ "pre_labels": [["dh"], ["dh"], ["ix", "ax"], ["ix", "ax"]],
+ "text": "\\bthe national weather service",
+ "ctx_split": "the national weather service",
+ "ref_units": [110839, 110840, 110841, 110842, 27182, 27183, 158144, 158145, 2702, 2703, 109716, 109717, 118724, 36044,
+               39989, 53535]
+}

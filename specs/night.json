@@ -1,0 +1,35 @@
+{
+ "cues": "cues/tom_night",
+ "word": "night",
+ "pronunciation": [
+  "n",
+  "ay",
+  "t"
+ ],
+ "anchor": [
+  114756,
+  114758
+ ],
+ "anchor_start": 0,
+ "anchor_hit_rate": 0.915,
+ "labels": [
+  [
+   "ay"
+  ],
+  [
+   "dx",
+   "t"
+  ],
+  [
+   "dx",
+   "t"
+  ]
+ ],
+ "ref": {
+  "ATT": [
+   114759,
+   114760,
+   114761
+  ]
+ }
+}

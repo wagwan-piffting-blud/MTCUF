@@ -1,0 +1,53 @@
+{
+ "cues": "cues/tom_thursday",
+ "word": "thursday",
+ "pronunciation": [
+  "th",
+  "er",
+  "z",
+  "d",
+  "ey"
+ ],
+ "anchor": [
+  9,
+  11
+ ],
+ "anchor_start": 0,
+ "anchor_hit_rate": 0.975,
+ "labels": [
+  [
+   "er"
+  ],
+  [
+   "z"
+  ],
+  [
+   "z"
+  ],
+  [
+   "d",
+   "dx"
+  ],
+  [
+   "d",
+   "dx"
+  ],
+  [
+   "ey"
+  ],
+  [
+   "ey"
+  ]
+ ],
+ "ref": {
+  "ATT": [
+   12,
+   13,
+   14,
+   15,
+   16,
+   17,
+   18
+  ]
+ }
+}

@@ -1,0 +1,40 @@
+{
+ "cues": "cues/tom_riit",
+ "word": "threat",
+ "pronunciation": [
+  "th",
+  "r",
+  "eh",
+  "t"
+ ],
+ "anchor": [
+  27692,
+  27694
+ ],
+ "anchor_start": 1,
+ "anchor_hit_rate": 1.0,
+ "labels": [
+  [
+   "eh"
+  ],
+  [
+   "eh"
+  ],
+  [
+   "dx",
+   "t"
+  ],
+  [
+   "dx",
+   "t"
+  ]
+ ],
+ "ref": {
+  "ATT": [
+   83625,
+   83626,
+   13997,
+   13998
+  ]
+ }
+}

@@ -1,0 +1,47 @@
+{
+ "cues": "cues/tom_severe",
+ "word": "severe",
+ "pronunciation": [
+  "s",
+  "ix",
+  "v",
+  "iy",
+  "r"
+ ],
+ "anchor": [
+  52530,
+  52532
+ ],
+ "anchor_start": 1,
+ "anchor_hit_rate": 0.96,
+ "labels": [
+  [
+   "v"
+  ],
+  [
+   "v"
+  ],
+  [
+   "iy"
+  ],
+  [
+   "iy"
+  ],
+  [
+   "r"
+  ],
+  [
+   "r"
+  ]
+ ],
+ "ref": {
+  "ATT": [
+   52533,
+   52534,
+   52535,
+   164822,
+   164823,
+   164824
+  ]
+ }
+}

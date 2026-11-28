@@ -1,0 +1,42 @@
+{
+ "cues": "cues/tom_chance",
+ "word": "chance",
+ "pronunciation": [
+  "ch",
+  "ae",
+  "n",
+  "s"
+ ],
+ "anchor": [
+  168712,
+  168714
+ ],
+ "anchor_start": 0,
+ "anchor_hit_rate": 0.97,
+ "labels": [
+  [
+   "ae"
+  ],
+  [
+   "n"
+  ],
+  [
+   "n"
+  ],
+  [
+   "s"
+  ],
+  [
+   "s"
+  ]
+ ],
+ "ref": {
+  "ATT": [
+   151651,
+   62818,
+   62819,
+   35583,
+   73196
+  ]
+ }
+}

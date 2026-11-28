@@ -1,0 +1,33 @@
+{
+ "cues": "cues/tom_five",
+ "word": "five",
+ "pronunciation": [
+  "f",
+  "ay",
+  "v"
+ ],
+ "anchor": [
+  167970,
+  167972
+ ],
+ "anchor_start": 0,
+ "anchor_hit_rate": 1.0,
+ "labels": [
+  [
+   "ay"
+  ],
+  [
+   "v"
+  ],
+  [
+   "v"
+  ]
+ ],
+ "ref": {
+  "ATT": [
+   167973,
+   167974,
+   168036
+  ]
+ }
+}

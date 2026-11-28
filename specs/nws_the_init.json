@@ -1,0 +1,10 @@
+{
+ "cues": "cues/tom_nws",
+ "anchor": [156548, 156553],
+ "pre_labels": [["dh"], ["dh"], ["ix", "ax"], ["ix", "ax"]],
+ "pre_pin": {"3": [156547]},
+ "text": "^\\W*the national weather service",
+ "ctx_split": "the national weather service",
+ "ref_units": [104217, 30711, 60784, 110839, 110840, 110841, 158144, 158145, 27182, 27183, 116837, 116838, 34792, 34793,
+               34794, 76024, 76025, 76026, 156545, 156546]
+}
