@@ -137,7 +137,7 @@ static int read_units(const char *path)
     return 0;
 }
 
-MT_API int mt_open(const char *tom8_f32, const char *units_bin, const double *sos, int nsec)
+MT_API int mt_set_filter(const double *sos, int nsec)
 {
     if (nsec < 1 || nsec > 8) {
         snprintf(g_err, sizeof(g_err), "nsec %d out of range", nsec);
@@ -151,16 +151,31 @@ MT_API int mt_open(const char *tom8_f32, const char *units_bin, const double *so
             g_sos[6 * s + j] /= a0;
         }
     }
+    return 0;
+}
+
+/* filtered: the file already holds mt_bandpass's output for the voice (written once by mtcuf.engine.write_filtered),
+   so loading is reading and uploading */
+static int open_impl(const char *f32, const char *units_bin, const double *sos, int nsec, int filtered)
+{
+    if (mt_set_filter(sos, nsec)) {
+        return -1;
+    }
     if (read_units(units_bin)) {
         return -1;
     }
     long long bytes = 0;
-    float *x = read_all(tom8_f32, &bytes);
+    float *x = read_all(f32, &bytes);
     if (!x) {
-        snprintf(g_err, sizeof(g_err), "cannot read %s", tom8_f32);
+        snprintf(g_err, sizeof(g_err), "cannot read %s", f32);
         return -1;
     }
     long long n = bytes / 4;
+    if (filtered) {
+        int rc = gpu_open(x, n, g_ust, g_udu, g_nunits, g_err, sizeof(g_err));
+        free(x);
+        return rc;
+    }
     float *t = (float *)malloc(sizeof(float) * (size_t)n);
     float *y = (float *)malloc(sizeof(float) * (size_t)n);
     if (!t || !y) {
@@ -174,6 +189,16 @@ MT_API int mt_open(const char *tom8_f32, const char *units_bin, const double *so
     int rc = gpu_open(y, n, g_ust, g_udu, g_nunits, g_err, sizeof(g_err));
     free(y);
     return rc;
+}
+
+MT_API int mt_open(const char *tom8_f32, const char *units_bin, const double *sos, int nsec)
+{
+    return open_impl(tom8_f32, units_bin, sos, nsec, 0);
+}
+
+MT_API int mt_open_filtered(const char *tom8_bp_f32, const char *units_bin, const double *sos, int nsec)
+{
+    return open_impl(tom8_bp_f32, units_bin, sos, nsec, 1);
 }
 
 MT_API void mt_close(void)
@@ -195,6 +220,27 @@ MT_API int mt_evidence(const float *obs, long long n_obs, int ntask, const int *
         }
     }
     return gpu_evidence(obs, n_obs, ntask, unit, w0, nlag, sign, mode, off, out, g_err, sizeof(g_err));
+}
+
+/* present when mt_evidence takes mode 2: the max for sign and for -sign in one pass, out[i] and out[ntask + i] */
+MT_API int mt_evidence_both_signs(void)
+{
+    return 1;
+}
+
+int gpu_maxima_tc(const float *obs, long long n_obs, int ntask, const int *unit, float *out, char *err, int errlen);
+
+/* mt_evidence mode 2 over every lag of the clip (w0 0, nlag n_obs - L + 1, sign +1) on the tensor cores: FP16 in, so
+   close to but not the same bits as mt_evidence (gpu_maxima_tc) */
+MT_API int mt_maxima_tc(const float *obs, long long n_obs, int ntask, const int *unit, float *out)
+{
+    for (int i = 0; i < ntask; i++) {
+        if (unit[i] < 0 || unit[i] >= g_nunits) {
+            snprintf(g_err, sizeof(g_err), "task %d: bad unit %d", i, unit[i]);
+            return -1;
+        }
+    }
+    return gpu_maxima_tc(obs, n_obs, ntask, unit, out, g_err, sizeof(g_err));
 }
 
 MT_API int mt_evidence_span(const float *obs, long long n_obs, int ntask, const long long *sst, const int *slen,

@@ -81,7 +81,7 @@ def word_positions(ph, t0, t1, phones):
     labels, starts = [], []
     for p, (a, b) in zip(ph, tp):
         for h0 in (a, (a + b) / 2):
-            labels.append(W.FLAP.get(p, [p]) if p in LABS else W.ALIAS.get(p, [p]))
+            labels.append(W.label_set(p))
             starts.append(int(round(h0 * W.SR)))
     return labels, starts
 
@@ -222,7 +222,7 @@ def clip(stem, fe_dir, extra_dir, cands_dir=None):
         for (p, h), q in zip(key, r["positions"]):
             pos.append({"p": p, "h": h, "w": q["word"], "label": q["label"], "unit": q["unit"], "start": q["start"],
                         "conf": q["conf"], "contig": q["contig"], "chunk": ci, "rho": r["rho"]})
-            pos[-1].update({f: q[f] for f in ("restricted", "listed") if f in q})
+            pos[-1].update({f: q[f] for f in ("restricted", "listed", "no_alt") if f in q})
     for a, b in zip(pos, pos[1:]):
         if b["chunk"] != a["chunk"] and b["unit"] == a["unit"] + 1 and W.CONTIG[b["unit"]]:
             b["contig"] = True

@@ -39,8 +39,24 @@ THROUGH = False
 THROUGH_KEEP = 8.0
 GRID = sorted(set(np.round(np.arange(0.84, 1.36 + 1e-9, 0.04), 3).tolist()) | {1.0})
 FLAP = {"t": ["t", "dx"], "d": ["d", "dx"], "dx": ["dx", "t", "d"]}
+USE_ALLOPHONES = os.environ.get("MTCUF_ALLOPHONES", "0") == "1"
+ALLOPHONES = {
+    **FLAP,
+    "ix": ["ix", "ax", "ih"],
+    "ax": ["ax", "ix"],
+    "ih": ["ih", "ix"],
+    "el": ["el", "l"],
+    "en": ["en", "n"],
+    "er": ["er", "r"],
+}
+CALIBRATE_NO_ALT = os.environ.get("MTCUF_RAW_99", "0") != "1"
 # 2.1.5 phones an inventory may lack (AT&T Crystal has no ix); used only when the phone itself is not a label
 ALIAS = {"ix": ["ih", "ax"], "axr": ["er"], "em": ["m"], "nx": ["n"], "hv": ["hh"]}
+
+
+def label_set(p):
+    table = ALLOPHONES if USE_ALLOPHONES else FLAP
+    return table.get(p, [p]) if p in LABS else ALIAS.get(p, [p])
 INITIAL = False
 # env MTCUF_MODE=frame: the WSOLA frame tracker instead of the unit tiling over a rho grid
 MODE = os.environ.get("MTCUF_MODE", "unit")
@@ -127,7 +143,7 @@ def positions(stem, phrase):
         for p, (a, b) in zip(ph, tp):
             m = (a + b) / 2
             for h0 in (a, m):
-                labels.append(FLAP.get(p, [p]) if p in LABS else ALIAS.get(p, [p]))
+                labels.append(label_set(p))
                 starts.append(int(round(h0 * SR)))
                 wix.append(wi)
     positions.wix = wix
@@ -135,9 +151,31 @@ def positions(stem, phrase):
     return labels, np.array(starts, np.int64)
 
 
+_POOLS = {}
+
+
 def pool(labset):
-    ids = [LABS.index(l) for l in labset if l in LABS]
-    return np.where(np.isin(LAB, ids) & (ST >= 0) & (DU >= 40) & (DU <= 4000))[0]
+    """the label set's units, sorted; kept per label set (read-only) since the inventory is fixed per process"""
+    key = tuple(labset)
+    if key not in _POOLS:
+        ids = [LABS.index(l) for l in labset if l in LABS]
+        p = np.where(np.isin(LAB, ids) & (ST >= 0) & (DU >= 40) & (DU <= 4000))[0]
+        p.setflags(write=False)
+        _POOLS[key] = p
+    return _POOLS[key]
+
+
+def _in(p, v):
+    """mask: which of v are in p (p sorted ascending, as pool() gives; np.isin otherwise)"""
+    v = np.asarray(v)
+    if len(p) == 0 or len(v) == 0:
+        return np.zeros(len(v), bool)
+    if len(p) > 1 and not np.all(p[1:] >= p[:-1]):
+        return np.isin(v, p)
+    i = np.searchsorted(p, v)
+    ok = i < len(p)
+    ok[ok] = p[i[ok]] == v[ok]
+    return ok
 
 
 def decode(stem, phrase):
@@ -209,23 +247,35 @@ def evidence_sums(obs, labels, starts, wk=None, j=None, sign=None, pools=None):
         for p in pools:
             s = mx[pos:pos + len(p)]
             sums.append(s)
-            tot += float(np.sort(s)[-1])
+            tot += float(s.max())
             pos += len(p)
         if best is None or tot > best[0]:
             best = (tot, sgn, sums)
     return best[1], best[2], pools
 
 
+def _top(s, n):
+    """Indices of the n largest of s: the set np.argsort(-s)[:n] gives. A partition when the n-th and (n+1)-th
+    values differ (the set is then the same whatever the order); the full argsort when they tie."""
+    if len(s) <= n:
+        return np.arange(len(s))
+    neg = -s
+    part = np.argpartition(neg, n)
+    if neg[part[:n]].max() < neg[part[n]]:
+        return part[:n]
+    return np.argsort(neg)[:n]
+
+
 def prune(pools, sums):
     """TOPN units per position by score, plus the u+1 successors of the previous position's kept units."""
     kept = []
     for k, p in enumerate(pools):
-        pk = set(p.tolist())
-        keep = set(int(u) for u in p[np.argsort(-sums[k])[:TOPN]])
+        keep = np.asarray(p[_top(sums[k], TOPN)], np.int64)
         if k:
-            keep |= {u + 1 for u in kept[k - 1] if (u + 1) in pk}
-        kept.append(sorted(keep))
-    return kept
+            nxt = kept[k - 1] + 1
+            keep = np.concatenate([keep, nxt[_in(p, nxt)]])
+        kept.append(np.unique(keep))
+    return [k.tolist() for k in kept]
 
 
 RUN_LENS = (3, 4, 6, 8)
@@ -307,11 +357,13 @@ def prune_runs(pools, sums, cands, rsums, topn=None):
         for a in s[np.argsort(-r)[:topn]]:
             for i in range(n):
                 kept[k + i].add(int(a) + i)
-    member = [set(p.tolist()) for p in pools]
     for k in range(len(kept) - 1, 0, -1):
-        kept[k - 1] |= {u - 1 for u in kept[k] if CONTIG[u] and (u - 1) in member[k - 1]}
+        a = np.fromiter(kept[k], np.int64, len(kept[k]))
+        prev = a[CONTIG[a]] - 1
+        kept[k - 1] |= set(prev[_in(pools[k - 1], prev)].tolist())
     for k in range(1, len(kept)):
-        kept[k] |= {u + 1 for u in kept[k - 1] if (u + 1) in member[k]}
+        nxt = np.fromiter(kept[k - 1], np.int64, len(kept[k - 1])) + 1
+        kept[k] |= set(nxt[_in(pools[k], nxt)].tolist())
     return [sorted(k) for k in kept]
 
 
@@ -337,6 +389,21 @@ def prune_union(pools, sums, fsums, topn_f):
     for k, p in enumerate(pools):
         kept[k] = sorted(set(kept[k]) | {int(u) for u in p[np.argsort(-fsums[k])[:topn_f]]})
     return kept
+
+
+def _calibrate_no_alt(obs, pos, sgn, reach):
+    """Replace the 99.0 lone-survivor sentinel (no rival survived window pruning) with forward-vs-reversed decoy evidence."""
+    if not CALIBRATE_NO_ALT:
+        return
+    idx = [k for k, q in enumerate(pos) if q["conf"] >= 98.5 and q["unit"] >= 0]
+    if not idx:
+        return
+    us = np.array([pos[k]["unit"] for k in idx], np.int64)
+    ctrs = np.array([pos[k]["start"] for k in idx], np.int64)
+    cal = span_cal(obs, ST[us].astype(np.int64), DU[us].astype(np.int32), ctrs, sgn, max(16, int(reach)))
+    for k, c in zip(idx, cal):
+        pos[k]["no_alt"] = True
+        pos[k]["conf"] = round(float(np.clip(c, 0.0, THROUGH_KEEP)), 3)
 
 
 def decode_frames(obs, starts, wix, WK, J, kept, sgn):
@@ -380,6 +447,7 @@ def decode_frames(obs, starts, wix, WK, J, kept, sgn):
         q0 = int(pq[hit[0]]) * 2 if len(hit) else 0
         pos.append({"label": LABS[LAB[u]], "unit": u, "word": wix[k], "start": T0 + ent[k] * M.HOP - q0,
                     "conf": round(float(conf[k]), 3), "contig": bool(k and CONTIG[u] and pos[-1]["unit"] == u - 1)})
+    _calibrate_no_alt(obs, pos, sgn, D)
     out = {"rho": round(rho, 3), "sign": sgn, "score": score, "origin": T0, "positions": pos,
            "path": {"out": (T0 + pk.astype(np.int64) * M.HOP).tolist(), "src": src.tolist()}}
     if THROUGH:
@@ -445,6 +513,7 @@ def decode_obs(obs, labels, starts, wix, wk=None, j=None, kept=None, sgn=None, p
         pos.append({"label": LABS[LAB[u]], "unit": u, "word": wix[k], "start": origin + int(tst[k]),
                     "conf": round(float(conf[k]), 3),
                     "contig": bool(k and CONTIG[u] and pos[-1]["unit"] == u - 1)})
+    _calibrate_no_alt(obs, pos, sgn, dc(rho) or D)
     out = {"rho": rho, "sign": sgn, "score": score, "origin": origin, "positions": pos,
            "scores": {str(k): v for k, v in sc.items()}}
     if THROUGH:

@@ -32,7 +32,8 @@ WBMATCH_TOM = WBMATCH / "wb_match" / "tom_vs_tom8.json"
 
 TOM8 = DATA / "tom8.f32"
 UNITS = DATA / "units.bin"
-DLL = Path(__file__).resolve().parent / ("mtcuf.dll" if os.name == "nt" else "libmtcuf.so")
+# env MTCUF_DLL: load another build (a test build beside the installed one)
+DLL = Path(os.environ.get("MTCUF_DLL") or Path(__file__).resolve().parent / ("mtcuf.dll" if os.name == "nt" else "libmtcuf.so"))
 
 
 def data_path(p):

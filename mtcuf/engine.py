@@ -57,11 +57,43 @@ def lib():
         if hasattr(L, "mt_through_sparse"):
             L.mt_through_sparse.argtypes = L.mt_confidence_sparse.argtypes + [_d]
             L.mt_frame_through.argtypes = _fd + [C.c_double, _i, _d, C.c_int, _d]
-        if L.mt_open(str(paths.TOM8).encode(), str(paths.UNITS).encode(), np.ascontiguousarray(SOS, np.float64),
-                     len(SOS)):
+        sos = np.ascontiguousarray(SOS, np.float64)
+        filt = getattr(paths, "TOM8_FILTERED", None)
+        if filt and hasattr(L, "mt_open_filtered") and filtered_ok(paths.TOM8, filt):
+            # the band-passed copy write_filtered() made: no filtering on every load
+            L.mt_open_filtered.argtypes = L.mt_open.argtypes
+            rc = L.mt_open_filtered(str(filt).encode(), str(paths.UNITS).encode(), sos, len(SOS))
+        else:
+            rc = L.mt_open(str(paths.TOM8).encode(), str(paths.UNITS).encode(), sos, len(SOS))
+        if rc:
             raise RuntimeError(L.mt_error().decode())
         _lib = L
     return _lib
+
+
+def filtered_ok(src, filt):
+    """filt holds the band-passed copy of src, made after src last changed"""
+    from pathlib import Path
+    src, filt = Path(src), Path(filt)
+    return filt.exists() and filt.stat().st_size == src.stat().st_size and filt.stat().st_mtime >= src.stat().st_mtime
+
+
+def write_filtered(src, out):
+    """out = the band-pass mt_open applies to src (the same C filter, so the same bytes), for mt_open_filtered"""
+    from pathlib import Path
+    L = C.CDLL(str(paths.DLL))
+    L.mt_set_filter.argtypes = [_d, C.c_int]
+    L.mt_bandpass.argtypes = [_f, C.c_int, _f]
+    if L.mt_set_filter(np.ascontiguousarray(SOS, np.float64), len(SOS)):
+        raise RuntimeError("mt_set_filter failed")
+    x = np.fromfile(str(src), np.float32)
+    if len(x) >= 2 ** 31:
+        raise ValueError(f"{src}: too long for mt_bandpass")
+    y = np.empty_like(x)
+    L.mt_bandpass(x, len(x), y)
+    tmp = Path(str(out) + ".tmp")
+    y.tofile(tmp)
+    tmp.replace(out)
 
 
 def set_threads(n):
@@ -97,6 +129,40 @@ def evidence(obs, unit, w0, nlag, sign, full=False, step=1):
     if rc:
         raise RuntimeError(lib().mt_error().decode())
     return (out, off) if full else out
+
+
+def has_both_signs():
+    return hasattr(lib(), "mt_evidence_both_signs")
+
+
+def has_maxima_tc():
+    return hasattr(lib(), "mt_maxima_tc")
+
+
+def maxima_tc(obs, unit):
+    """evidence_both() over every lag of obs (w0 0, nlag len(obs) - L + 1) on the tensor cores: FP16 in, so close to
+    but not the same bits -> (plus, minus)"""
+    obs = np.ascontiguousarray(obs, np.float32)
+    unit = np.ascontiguousarray(unit, np.int32)
+    out = np.empty(2 * len(unit), np.float32)
+    L = lib()
+    L.mt_maxima_tc.argtypes = [_f, C.c_longlong, C.c_int, _i, _f]
+    if L.mt_maxima_tc(obs, len(obs), len(unit), unit, out):
+        raise RuntimeError(L.mt_error().decode())
+    return out[:len(unit)], out[len(unit):]
+
+
+def evidence_both(obs, unit, w0, nlag):
+    """evidence() max for sign +1 and -1 from one pass over the lags (the NCC is computed once) -> (plus, minus)"""
+    obs = np.ascontiguousarray(obs, np.float32)
+    unit = np.ascontiguousarray(unit, np.int32)
+    w0 = np.ascontiguousarray(w0, np.int64)
+    nlag = np.ascontiguousarray(nlag, np.int32)
+    sign = np.ones(len(unit), np.float32)
+    out = np.empty(2 * len(unit), np.float32)
+    if lib().mt_evidence(obs, len(obs), len(unit), unit, w0, nlag, sign, 2, None, out):
+        raise RuntimeError(lib().mt_error().decode())
+    return out[:len(unit)], out[len(unit):]
 
 
 def evidence_span(obs, sst, slen, w0, nlag, sign, rev=None):
